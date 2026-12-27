@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  OPERATOR
+}
+
+enum SimStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PackageType {
+  VOICE
+  DATA
+  SMS
+  COMBO
+}
+
+enum UsageType {
+  VOICE
+  DATA
+  SMS
+}
+
+enum UsageStatus {
+  COMPLETED
+  REJECTED
+}
+
+enum LedgerType {
+  RECHARGE
+  PACKAGE_PURCHASE
+}
+
+model Account {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(CUSTOMER)
+  subscriber   Subscriber?
+  sessions     AuthSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model AuthSession {
+  id        String   @id @default(uuid())
+  accountId String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, expiresAt])
+}
+
+model Subscriber {
+  id            String               @id @default(uuid())
+  accountId     String               @unique
+  simNumber     String               @unique
+  status        SimStatus            @default(ACTIVE)
+  balancePaisa  Int                  @default(0)
+  account       Account              @relation(fields: [accountId], references: [id])
+  subscriptions Subscription[]
+  recharges     Recharge[]
+  usageRecords  UsageRecord[]
+  ledgerEntries BalanceLedger[]
+  requests      IdempotencyRequest[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model PackagePlan {
+  id            String         @id @default(uuid())
+  code          String         @unique
+  name          String
+  description   String
+  type          PackageType
+  pricePaisa    Int
+  voiceSeconds  Int            @default(0)
+  dataMb        Int            @default(0)
+  smsCount      Int            @default(0)
+  validityDays  Int
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Subscription {
+  id                    String            @id @default(uuid())
+  subscriberId          String
+  packagePlanId         String
+  packageName           String
+  pricePaisa            Int
+  allocatedVoiceSeconds Int
+  allocatedDataMb       Int
+  allocatedSms          Int
+  remainingVoiceSeconds Int
+  remainingDataMb       Int
+  remainingSms          Int
+  startsAt              DateTime          @default(now())
+  expiresAt             DateTime
+  subscriber            Subscriber        @relation(fields: [subscriberId], references: [id])
+  packagePlan           PackagePlan       @relation(fields: [packagePlanId], references: [id])
+  usageAllocations      UsageAllocation[]
+  ledgerEntry           BalanceLedger?
+
+  @@index([subscriberId, expiresAt])
+}
+
+model Recharge {
+  id           String         @id @default(uuid())
+  subscriberId String
+  amountPaisa  Int
+  subscriber   Subscriber     @relation(fields: [subscriberId], references: [id])
+  ledgerEntry  BalanceLedger?
+  createdAt    DateTime       @default(now())
+
+  @@index([subscriberId, createdAt])
+}
+
+model UsageRecord {
+  id           String            @id @default(uuid())
+  subscriberId String
+  type         UsageType
+  quantity     Int
+  status       UsageStatus
+  reason       String?
+  subscriber   Subscriber        @relation(fields: [subscriberId], references: [id])
+  allocations  UsageAllocation[]
+  createdAt    DateTime          @default(now())
+
+  @@index([subscriberId, createdAt])
+}
+
+model UsageAllocation {
+  id             String       @id @default(uuid())
+  usageRecordId  String
+  subscriptionId String
+  quantity       Int
+  usageRecord    UsageRecord  @relation(fields: [usageRecordId], references: [id])
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([usageRecordId, subscriptionId])
+}
+
+model BalanceLedger {
+  id                 String        @id @default(uuid())
+  subscriberId       String
+  type               LedgerType
+  amountPaisa        Int
+  balanceBeforePaisa Int
+  balanceAfterPaisa  Int
+  rechargeId         String?       @unique
+  subscriptionId     String?       @unique
+  subscriber         Subscriber    @relation(fields: [subscriberId], references: [id])
+  recharge           Recharge?     @relation(fields: [rechargeId], references: [id])
+  subscription       Subscription? @relation(fields: [subscriptionId], references: [id])
+  createdAt          DateTime      @default(now())
+
+  @@index([subscriberId, createdAt])
+}
+
+model IdempotencyRequest {
+  id           String     @id @default(uuid())
+  subscriberId String
+  key          String
+  requestHash  String
+  response     Json?
+  statusCode   Int?
+  subscriber   Subscriber @relation(fields: [subscriberId], references: [id])
+  createdAt    DateTime   @default(now())
+
+  @@unique([subscriberId, key])
+}
