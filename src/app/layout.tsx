@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./customer-dashboard.css";
+import "./operator-dashboard.css";
 
 export const metadata: Metadata = {
   title: "SIMFlow | Telecom Subscriber & Billing",

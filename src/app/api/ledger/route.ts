@@ -37,6 +37,33 @@ export async function GET(request: NextRequest) {
           ? { subscriberId }
           : {};
 
+    const search = (
+      request.nextUrl.searchParams.get("q") ?? ""
+    ).trim().slice(0, 100);
+
+    if (account.role === "OPERATOR" && search) {
+      where.OR = [
+        {
+          subscriber: {
+            simNumber: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        },
+        {
+          subscriber: {
+            account: {
+              name: {
+                contains: search,
+                mode: "insensitive",
+              },
+            },
+          },
+        },
+      ];
+    }
+
     const type =
       request.nextUrl.searchParams.get("type") ?? "ALL";
 

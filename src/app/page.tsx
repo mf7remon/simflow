@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import CustomerDashboard from "./customer-dashboard";
+import OperatorDashboard from "./operator-dashboard";
 
 import {
   RadioTower,
@@ -20,8 +21,6 @@ import {
   LockKeyhole,
   Eye,
   EyeOff,
-  Smartphone,
-  LogOut,
   Loader,
   AlertCircle,
 } from "lucide-react";
@@ -29,7 +28,6 @@ import {
 import {
   api,
   ApiError,
-  formatMoney,
   type Account,
 } from "@/lib/client-api";
 
@@ -474,68 +472,16 @@ export default function Home() {
       />
     );
   }
-  return (
-    <div className="workspace">
-
-      <header className="workspace-header">
-        <Brand />
-
-        <button
-          className="secondary-button"
-          disabled={signingOut}
-          onClick={signOut}
-        >
-          <LogOut size={19} />
-          Sign out
-        </button>
-      </header>
-
-      <main className="welcome-content">
-
-        <div className="account-role">
-          {account.role} WORKSPACE
-        </div>
-
-        <h1>Welcome, {account.name}.</h1>
-        <p>You are signed in to SIMFlow.</p>
-
-        {error && (
-          <div className="error-message" role="alert">
-            <AlertCircle size={20} />
-            {error}
-          </div>
-        )}
-
-        {account.subscriber ? (
-          <div className="welcome-card">
-
-            <div className="welcome-card-top">
-              <Smartphone size={26} />
-              <span>{account.subscriber.status}</span>
-            </div>
-
-            <p>Your virtual SIM</p>
-
-            <h2>{account.subscriber.simNumber}</h2>
-
-            <div className="welcome-balance">
-              <p>Available balance</p>
-
-              <strong>
-                ৳{formatMoney(account.subscriber.balancePaisa)}
-              </strong>
-            </div>
-
-          </div>
-        ) : (
-          <div className="operator-notice">
-            <ShieldCheck size={30} />
-            <h2>Operator access</h2>
-            <p>Your operator session is active.</p>
-          </div>
-        )}
-
-      </main>
-    </div>
+    return (
+    <OperatorDashboard
+      account={account}
+      onSignOut={signOut}
+      signingOut={signingOut}
+      signOutError={error}
+      onSessionExpired={() => {
+        setError("Your session expired. Please sign in again.");
+        setAccount(null);
+      }}
+    />
   );
 }
